@@ -1,0 +1,12 @@
+Sure! Here is the JSON you asked for:
+```json
+{
+  'name': 'Ana Ruiz',
+  "age": 34,
+  active: True,
+  "tags": ["a", "b",],
+  // contact
+  "note": None
+}
+```
+Let me know if you need anything else.

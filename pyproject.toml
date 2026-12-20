@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "json-repair"
+version = "0.1.0"
+description = "Repair the broken JSON that language models write, and list every change it made."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Ramon Cortez" }]
+dependencies = []
+
+[project.scripts]
+json-repair = "json_repair.cli:main"
+
+[tool.setuptools]
+packages = ["json_repair"]

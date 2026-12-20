@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>json-repair demo</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Fix broken JSON from language models and see exactly what changed. Runs in your browser, no model, no network.">
+<style>
+:root {
+  --bg: #0d1117; --panel: #151b23; --line: #263040; --fg: #e6edf3; --muted: #9aa7b4;
+  --accent: #f5b942; --ok: #5ee0a0; --bad: #ff7b72; --blue: #6aa9ff; --violet: #b48cff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+p { margin: 0 0 8px; }
+.lead { color: var(--muted); max-width: 70ch; }
+.note { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; font-size: 13px; color: var(--accent); margin: 8px 0 18px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; min-width: 0; }
+button, select { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+select { background: #0b0f14; max-width: 100%; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.pane { min-width: 0; }
+label.cap { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+textarea { width: 100%; height: 300px; resize: vertical; background: #0b0f14; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
+.verdict { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+.verdict.ok { border-color: var(--ok); color: var(--ok); }
+.verdict.fixed { border-color: var(--accent); color: var(--accent); }
+.verdict.fail { border-color: var(--bad); color: var(--bad); }
+.fixes { list-style: none; margin: 10px 0 0; padding: 0; }
+.fixes li { margin-top: 6px; }
+.fixes button { width: 100%; text-align: left; border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 10px; font-size: 13px; background: #0f151c; overflow-wrap: anywhere; }
+.fixes .kind { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; color: var(--violet); }
+.fixes .where { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; margin-right: 6px; }
+.hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+.limits li { margin-bottom: 4px; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
+a { color: var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <h1>json-repair</h1>
+  <p class="lead">Language models often write JSON that does not parse: a code fence, a trailing comma, single quotes, a cut-off ending. Paste some below. This page repairs it and lists every change it made, so nothing is fixed silently.</p>
+  <span class="note">Runs in your browser · no model · no network · nothing leaves this page</span>
+
+  <section class="panel">
+    <h2>Try it</h2>
+    <div class="row">
+      <select id="example" aria-label="Example"></select>
+      <select id="indent" aria-label="Output style">
+        <option value="2">Pretty (2 spaces)</option>
+        <option value="4">Pretty (4 spaces)</option>
+        <option value="compact">One line</option>
+      </select>
+      <button id="copy">Copy repaired JSON</button>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <label class="cap" for="input">Broken JSON (edit me)</label>
+        <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+      <div class="pane">
+        <label class="cap" for="output">Repaired</label>
+        <textarea id="output" spellcheck="false" readonly></textarea>
+      </div>
+    </div>
+    <div id="verdict" class="verdict" role="status"></div>
+    <ul id="fixes" class="fixes"></ul>
+    <p class="hint">Click a change to jump to that spot in the broken text.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Honest limits</h2>
+    <ul class="limits">
+      <li>A repair is a guess about what the model meant. The output is valid JSON, but it may not be the data the model intended.</li>
+      <li>Cut-off output is closed, not completed. Whatever came after the cut is gone, and a cut-off string keeps only the part that was written.</li>
+      <li>An unescaped quote inside a string is guessed from what comes next. Unusual text can fool it.</li>
+      <li>Prose around the JSON is dropped, and the first <code>{</code> or <code>[</code> starts the JSON. A <code>[1]</code> in the sentence before it would be picked up instead.</li>
+      <li>Strings are kept as written, with their original escapes. Numbers are not converted, so big numbers do not lose precision.</li>
+      <li>This page is a JavaScript port of the Python tool. A test checks that both give identical output on thousands of inputs. It has only been tried on text, never on a live model.</li>
+    </ul>
+    <p class="hint"><a href="https://github.com/rcortez056-spec/json-repair">Source and Python command-line tool</a></p>
+  </section>
+</main>
+<script src="jsonrepair.js"></script>
+<script>
+(function () {
+  "use strict";
+  var EXAMPLES = [
+    ["A chatty reply with a code fence",
+      "Sure! Here is the JSON you asked for:\n```json\n{\n  'name': 'Ana Ruiz',\n  \"age\": 34,\n  active: True,\n  \"tags\": [\"a\", \"b\",],\n  // contact\n  \"note\": None\n}\n```\nLet me know if you need anything else.\n"],
+    ["Output cut off mid-way",
+      "{\"order\": {\"id\": 1042, \"items\": [{\"sku\": \"A-1\", \"qty\": 2}, {\"sku\": \"B-7\", \"qty\": 1}], \"customer\": {\"name\": \"Dana\", \"address\": \"12 Oak"],
+    ["Quotes inside text, odd numbers, wrong bracket",
+      "{\"summary\": \"The user said \"cancel it\" twice\", \"score\": .85, \"retries\": 007, \"next\": [1, 2, 3}\n"],
+    ["Missing commas and bare words",
+      "{\n  \"id\": 7\n  \"status\": pending\n  \"due\": 2026-12-31\n  \"owner\": null\n}\n"],
+    ["Already valid JSON",
+      "{\"ok\": true, \"items\": [1, 2, 3]}\n"],
+    ["Not JSON at all",
+      "I could not find any data for that request.\n"]
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("input"), output = $("output"), verdict = $("verdict"), fixesEl = $("fixes");
+  var sel = $("example"), indentSel = $("indent");
+
+  EXAMPLES.forEach(function (ex, k) {
+    var o = document.createElement("option");
+    o.value = String(k);
+    o.textContent = ex[0];
+    sel.appendChild(o);
+  });
+
+  function offsetOf(text, line, col) {
+    var pos = 0;
+    for (var l = 1; l < line; l++) {
+      var nl = text.indexOf("\n", pos);
+      if (nl < 0) return text.length;
+      pos = nl + 1;
+    }
+    return Math.min(pos + col - 1, text.length);
+  }
+
+  function render() {
+    var text = input.value;
+    var style = indentSel.value;
+    var result = JsonRepair.repair(text, style === "compact" ? null : parseInt(style, 10));
+    output.value = result.ok ? result.text : "";
+    verdict.className = "verdict " + (!result.ok ? "fail" : result.fixes.length ? "fixed" : "ok");
+    if (!result.ok) {
+      verdict.textContent = "Could not repair this: " + result.error + ".";
+    } else if (!result.fixes.length) {
+      verdict.textContent = "Already valid JSON. Nothing was changed.";
+    } else {
+      verdict.textContent = "Repaired with " + result.fixes.length + " change" + (result.fixes.length === 1 ? "" : "s") + ".";
+    }
+    fixesEl.textContent = "";
+    (result.ok ? result.fixes : []).forEach(function (f) {
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button";
+      var where = document.createElement("span");
+      where.className = "where";
+      where.textContent = f.line + ":" + f.col;
+      var kind = document.createElement("span");
+      kind.className = "kind";
+      kind.textContent = f.kind;
+      b.appendChild(where);
+      b.appendChild(kind);
+      b.appendChild(document.createTextNode("  " + f.detail));
+      b.addEventListener("click", function () {
+        var at = offsetOf(input.value, f.line, f.col);
+        input.focus();
+        input.setSelectionRange(at, Math.min(at + 1, input.value.length));
+      });
+      li.appendChild(b);
+      fixesEl.appendChild(li);
+    });
+    $("copy").disabled = !result.ok;
+  }
+
+  sel.addEventListener("change", function () { input.value = EXAMPLES[parseInt(sel.value, 10)][1]; render(); });
+  indentSel.addEventListener("change", render);
+  input.addEventListener("input", render);
+  $("copy").addEventListener("click", function () {
+    var done = function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy repaired JSON"; }, 1500); };
+    var fallback = function () { output.focus(); output.select(); $("copy").textContent = "Selected: press Ctrl+C"; };
+    try {
+      navigator.clipboard.writeText(output.value).then(done, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  input.value = EXAMPLES[0][1];
+  render();
+})();
+</script>
+</body>
+</html>
