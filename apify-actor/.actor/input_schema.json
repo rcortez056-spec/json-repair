@@ -1,0 +1,31 @@
+{
+  "title": "JSON Repair for LLM Output",
+  "description": "Paste the texts to repair. Each text can have chat words around the JSON, a code fence, trailing commas, single quotes, and more.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "texts": {
+      "title": "Texts to repair",
+      "type": "array",
+      "description": "One item per model reply. Up to 1,000 texts, each up to 1,000,000 characters.",
+      "editor": "stringList",
+      "maxItems": 1000,
+      "prefill": [
+        "```json\n{'name': 'Ana', active: True, tags: ['a', 'b',],}\n```"
+      ],
+      "example": [
+        "Sure! Here you go: {\"order\": {\"id\": 1042, \"items\": [{\"sku\": \"A-1\", \"qty\": 2}"
+      ]
+    },
+    "indent": {
+      "title": "Indent",
+      "type": "integer",
+      "description": "0 gives compact one-line JSON. 1 to 8 pretty-prints with that many spaces.",
+      "editor": "number",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 8
+    }
+  },
+  "required": ["texts"]
+}

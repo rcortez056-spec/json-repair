@@ -79,6 +79,10 @@ $ json-repair examples/quotes_and_numbers.txt --compact
 repaired: 5 fixes (unescaped_quote x2, number_fixed x2, mismatched_bracket)
 ```
 
+## Apify Actor
+
+`apify-actor/` wraps the library as an [Apify](https://apify.com) Actor: a list of texts in, one record per text out (repaired JSON plus every fix with its line and column). It carries its own copy of `json_repair/`, and a test fails if the copy drifts from the library. To deploy, run `apify push` inside `apify-actor/`.
+
 ## What it repairs
 
 | Fix | Example |
@@ -116,7 +120,7 @@ Strings are never decoded: valid escapes are copied through exactly as written, 
 python -W error -m unittest discover -s tests -t . -v
 ```
 
-20 tests: about 40 hand-written cases with exact expected output, fuzz tests on 1,500 generated and then damaged documents (valid JSON must pass through with no fixes, and every repaired result must be valid JSON and repair to itself), CLI tests, and a parity test that runs the Python and JavaScript versions on the same 3,000 texts in two output styles and requires identical output, fix lists and errors. CI runs on Python 3.11, 3.12 and 3.13 (the parity test needs Node, which CI checks is present).
+30 tests: about 40 hand-written cases with exact expected output, fuzz tests on 1,500 generated and then damaged documents (valid JSON must pass through with no fixes, and every repaired result must be valid JSON and repair to itself), CLI tests, Actor tests (the Actor's logic, its files, and the copy of the library), and a parity test that runs the Python and JavaScript versions on the same 3,000 texts in two output styles and requires identical output, fix lists and errors. CI runs on Python 3.11, 3.12 and 3.13 (the parity test needs Node, which CI checks is present).
 
 ## License
 

@@ -1,0 +1,55 @@
+{
+  "actorSpecification": 1,
+  "name": "llm-json-repair",
+  "title": "JSON Repair for LLM Output",
+  "description": "Fix the broken JSON that language models write, and get a list of every change with its line and column.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Repaired texts",
+      "description": "One record per input text, in the same order.",
+      "views": {
+        "results": {
+          "title": "Results",
+          "transformation": {
+            "fields": [
+              "index",
+              "ok",
+              "fixCount",
+              "repairedText",
+              "error"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "index": {
+                "label": "#",
+                "format": "number"
+              },
+              "ok": {
+                "label": "Repaired",
+                "format": "boolean"
+              },
+              "fixCount": {
+                "label": "Fixes",
+                "format": "number"
+              },
+              "repairedText": {
+                "label": "Repaired JSON",
+                "format": "text"
+              },
+              "error": {
+                "label": "Error",
+                "format": "text"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
